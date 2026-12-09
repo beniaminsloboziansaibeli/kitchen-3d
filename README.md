@@ -1,7 +1,7 @@
 # Kitchen 3D — an L-shaped kitchen designed in code
 
-**Interactive 3D model:** https://beniaminsloboziansaibeli.github.io/bucatarie-3d/bucatarie.html
-**Spec sheet:** https://beniaminsloboziansaibeli.github.io/bucatarie-3d/proiect-pdf.html
+**Interactive 3D model:** https://beniaminsloboziansaibeli.github.io/kitchen-3d/bucatarie.html
+**Spec sheet:** https://beniaminsloboziansaibeli.github.io/kitchen-3d/proiect-pdf.html
 
 I designed a real L-shaped kitchen from scratch, with the 3D model written in code. All dimensions are in millimetres, exactly as in the plan sent to the furniture workshop.
 
