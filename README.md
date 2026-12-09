@@ -1,17 +1,19 @@
-# Bucătărie 3D — proiect de bucătărie în L
+# Kitchen 3D — an L-shaped kitchen designed in code
 
-**Model 3D interactiv:** https://beniaminsloboziansaibeli.github.io/bucatarie-3d/bucatarie.html
-**Fișa proiectului:** https://beniaminsloboziansaibeli.github.io/bucatarie-3d/proiect-pdf.html
+**Interactive 3D model:** https://beniaminsloboziansaibeli.github.io/bucatarie-3d/bucatarie.html
+**Spec sheet:** https://beniaminsloboziansaibeli.github.io/bucatarie-3d/proiect-pdf.html
 
-Am proiectat o bucătărie reală în L de la zero, cu modelul 3D scris în cod. Toate dimensiunile sunt în milimetri, la fel ca în proiectul pentru atelierul de mobilă.
+I designed a real L-shaped kitchen from scratch, with the 3D model written in code. All dimensions are in millimetres, exactly as in the plan sent to the furniture workshop.
 
-## Ce conține
-- **`bucatarie.html`**: modelul 3D în **three.js**, pe care îl poți roti cu mouse-ul (OrbitControls). Are corpurile, fațadele, blatul, chiuveta și instalațiile, iar variantele de culori se schimbă din pagină. Scena se exportă în `scena.json`.
-- **`blender/randare.py`**: script **Python pentru Blender** care reconstruiește scena din `scena.json` și o randează realist (Cycles), din mai multe unghiuri, fără nicio intervenție manuală:
+## What's inside
+- **`bucatarie.html`**: the 3D model in **three.js**, which you can rotate with the mouse (OrbitControls). It has the cabinets, fronts, worktop, sink and plumbing, and colour variants can be switched on the page. The scene exports to `scena.json`.
+- **`blender/randare.py`**: a **Python script for Blender** that rebuilds the scene from `scena.json` and renders it photorealistically (Cycles) from several angles, with no manual work:
   ```bash
   blender -b -P blender/randare.py -- all 128 1920 1200 randari
   ```
-- **`proiect-pdf.html`** și `Bucatarie-proiect.pdf`: fișa pentru atelier, cu vederi din față, din lateral și de sus, schemele de instalații pe pereți și variantele de culori.
-- `randari/` și `chiuveta/`: randările finale și detaliile tehnice ale zonei de chiuvetă.
+- **`proiect-pdf.html`** and `Bucatarie-proiect.pdf`: the workshop spec sheet, with front, side and top views, wall plumbing diagrams and colour variants.
+- `randari/` and `chiuveta/`: final renders and technical details of the sink area.
 
-**Stack:** three.js · JavaScript (ES modules) · Python · Blender (Cycles) · HTML/CSS pentru print
+The labels inside the model and spec sheet are in Romanian.
+
+**Stack:** three.js · JavaScript (ES modules) · Python · Blender (Cycles) · HTML/CSS for print
