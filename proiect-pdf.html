@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Bucătărie în L – proiect</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1d1d1f; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 297mm; height: 210mm; padding: 10mm 12mm 9mm; display: flex; flex-direction: column; page-break-after: always; overflow: hidden; position: relative; }
+  .page:last-child { page-break-after: auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 2px solid #1d1d1f; padding-bottom: 2.5mm; margin-bottom: 4mm; }
+  header .sec { font-size: 9pt; letter-spacing: .12em; text-transform: uppercase; color: #8a6a45; font-weight: 600; }
+  header h2 { margin: 0; font-size: 17pt; font-weight: 600; }
+  header .num { font-size: 9pt; color: #777; }
+  .img { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .img img { max-width: 100%; max-height: 100%; object-fit: contain; border: 1px solid #e3e3e3; }
+  .cap { font-size: 9.5pt; color: #444; margin-top: 3mm; line-height: 1.4; }
+  footer { position: absolute; left: 12mm; right: 12mm; bottom: 4mm; font-size: 7.5pt; color: #999; display: flex; justify-content: space-between; }
+  /* copertă */
+  .cover { padding: 0; flex-direction: row; }
+  .cover .left { width: 34%; background: #1d1d1f; color: #fff; padding: 16mm 12mm; display: flex; flex-direction: column; }
+  .cover .left .sec { color: #d8b88f; font-size: 9pt; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; }
+  .cover h1 { font-size: 30pt; line-height: 1.08; margin: 5mm 0 3mm; font-weight: 600; }
+  .cover .sub { font-size: 11pt; color: #cfcfcf; line-height: 1.45; }
+  .cover dl { margin: 10mm 0 0; font-size: 9.5pt; display: grid; grid-template-columns: auto 1fr; gap: 2.2mm 5mm; }
+  .cover dt { color: #a8a8a8; }
+  .cover dd { margin: 0; }
+  .cover .meta { margin-top: auto; font-size: 8.5pt; color: #9a9a9a; line-height: 1.5; }
+  .cover .right { flex: 1; display: flex; align-items: center; justify-content: center; background: #f6f4f0; }
+  .cover .right img { width: 100%; height: 100%; object-fit: cover; object-position: 22% 50%; }
+  .swatches { display: flex; gap: 3mm; margin-top: 8mm; }
+  .sw { flex: 1; font-size: 7.5pt; color: #cfcfcf; }
+  .sw i { display: block; height: 9mm; border-radius: 1.5mm; margin-bottom: 1.5mm; border: 1px solid #444; }
+  /* tabele */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; flex: 1; min-height: 0; }
+  h3 { font-size: 11.5pt; margin: 0 0 2mm; font-weight: 600; }
+  h3 + table { margin-bottom: 5mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
+  th { text-align: left; font-weight: 600; color: #666; font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1.5px solid #1d1d1f; padding: 1.4mm 2mm; }
+  td { border-bottom: 1px solid #e5e5e5; padding: 1.4mm 2mm; vertical-align: top; }
+  td.c { font-weight: 600; white-space: nowrap; }
+  td.n { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 3mm; height: 3mm; border: 1px solid #333; margin-right: 1.5mm; vertical-align: -0.4mm; }
+  .dot.r { border-radius: 50%; }
+  ul { margin: 0; padding-left: 4.5mm; font-size: 9.2pt; line-height: 1.5; }
+  li { margin-bottom: 1.3mm; }
+  .box { border: 1.5px solid #b3261e; border-radius: 2mm; padding: 3.5mm 4.5mm; background: #fdf5f4; }
+  .box h3 { color: #b3261e; }
+  .muted { color: #666; }
+</style>
+</head>
+<body>
+
+<!-- 1. COPERTĂ -->
+<section class="page cover">
+  <div class="left">
+    <div class="sec">Proiect mobilier</div>
+    <h1>Bucătărie<br>în L</h1>
+    <div class="sub">Model 3D, desen tehnic și plan de instalații</div>
+    <dl>
+      <dt>Perete lung</dt><dd>5170 mm</dd>
+      <dt>Blat</dt><dd>3400 (perete lung) + 2230 (perete stâng)</dd>
+      <dt>Blat la</dt><dd>h 900 · adâncime 620 · gros 40</dd>
+      <dt>Corpuri jos</dt><dd>500 + 100 spațiu tehnic</dd>
+      <dt>Suspendate</dt><dd>900 înălțime · 1500–2400</dd>
+      <dt>Coloane</dt><dd>2400 înălțime</dd>
+      <dt>Soclu</dt><dd>100</dd>
+    </dl>
+    <div class="swatches">
+      <div class="sw"><i style="background:#f3f1ec"></i>Fronturi<br>alb mat</div>
+      <div class="sw"><i style="background:linear-gradient(90deg,#c7a888,#b89676,#c7a888,#bfa07f)"></i>Blat + perete<br>stejar natural</div>
+      <div class="sw"><i style="background:#1b1b1b"></i>Mânere, cuptor,<br>plită – negru</div>
+      <div class="sw"><i style="background:#8c9093"></i>Frigider<br>gri</div>
+    </div>
+    <div class="meta">Varianta de culoare A · revizia 5 · 26.11.2026<br>Toate cotele sunt în mm.</div>
+  </div>
+  <div class="right"><img src="culori-A.png"></div>
+</section>
+
+<!-- 2. CULORI 2 -->
+<section class="page">
+  <header><div><div class="sec">Varianta A</div><h2>Perspectivă spre coloane</h2></div><div class="num">2</div></header>
+  <div class="img"><img src="culori-A-2.png"></div>
+  <div class="cap">Fronturi alb mat, blat și panou de perete din stejar natural, mânere bară negre, cuptor/microunde/plită negre, frigider neîncorporabil gri, chiuvetă din granit negru. Vitrina (7) are ușă de sticlă și rafturi.</div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 3. TEHNIC PERSPECTIVĂ -->
+<section class="page">
+  <header><div><div class="sec">Desen tehnic</div><h2>Perspectivă cu numerotarea corpurilor</h2></div><div class="num">3</div></header>
+  <div class="img"><img src="persp.png"></div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 4. ELEVAȚIE PERETE LUNG -->
+<section class="page">
+  <header><div><div class="sec">Desen tehnic</div><h2>Elevație perete lung</h2></div><div class="num">4</div></header>
+  <div class="img"><img src="front.png"></div>
+  <div class="cap">Vedere din față; piciorul L din stânga e ascuns ca să se vadă corpul de colț. Cotele roșii sunt presupuse și trebuie măsurate.</div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 5. ELEVAȚIE PERETE STÂNG -->
+<section class="page">
+  <header><div><div class="sec">Desen tehnic</div><h2>Elevație perete stâng (piciorul L)</h2></div><div class="num">5</div></header>
+  <div class="img"><img src="left.png"></div>
+  <div class="cap">Colțul (600) se află în dreapta desenului. Urmează filerul de colț de 30, L1 și L2 de câte 770 (fiecare cu 2 sertare egale) și panoul lateral de 60.</div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 6. VEDERE DE SUS -->
+<section class="page">
+  <header><div><div class="sec">Desen tehnic</div><h2>Vedere de sus</h2></div><div class="num">6</div></header>
+  <div class="img"><img src="top.png"></div>
+  <div class="cap">Suspendatele sunt desenate transparent. În adâncime: 100 spațiu tehnic, 480 carcasă, 20 front, blatul iese încă 20 (total 620).</div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 7. INSTALAȚII PERETE LUNG -->
+<section class="page">
+  <header><div><div class="sec">Instalații</div><h2>Apă, canalizare și prize – perete lung</h2></div><div class="num">7</div></header>
+  <div class="img"><img src="instalatii-perete-lung.png"></div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 8. INSTALAȚII PERETE STÂNG -->
+<section class="page">
+  <header><div><div class="sec">Instalații</div><h2>Prize – perete stâng</h2></div><div class="num">8</div></header>
+  <div class="img"><img src="instalatii-perete-stang.png"></div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 9. INSTALAȚII PERSPECTIVĂ -->
+<section class="page">
+  <header><div><div class="sec">Instalații</div><h2>Instalații în perspectivă</h2></div><div class="num">9</div></header>
+  <div class="img"><img src="instalatii-perspectiva.png"></div>
+  <div class="cap">Corpurile sunt desenate transparent ca să se vadă pe perete pozițiile prizelor, ale țevilor și ale ieșirii pentru hotă.</div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 10. TABEL INSTALAȚII -->
+<section class="page">
+  <header><div><div class="sec">Instalații</div><h2>Tabel pentru electrician și instalator</h2></div><div class="num">10</div></header>
+  <table>
+    <tr><th>Cod</th><th>Ce</th><th>Perete</th><th style="text-align:right">Poziție</th><th style="text-align:right">h</th><th>Detalii</th></tr>
+    <tr><td class="c"><span class="dot r" style="background:#1565c0"></span>A1</td><td>Apă rece</td><td>lung</td><td class="n">x 2900</td><td class="n">550</td><td>robinet dublu: chiuvetă + mașina de spălat vase</td></tr>
+    <tr><td class="c"><span class="dot r" style="background:#e53935"></span>A2</td><td>Apă caldă</td><td>lung</td><td class="n">x 3050</td><td class="n">550</td><td>robinet colțar</td></tr>
+    <tr><td class="c"><span class="dot r" style="background:#424242"></span>C1</td><td>Canalizare Ø50</td><td>lung</td><td class="n">x 2975</td><td class="n">420</td><td>pantă min. 2 %; furtunul MSV se leagă la sifonul chiuvetei</td></tr>
+    <tr><td class="c"><span class="dot r" style="background:#2e7d32"></span>H1</td><td>Ieșire hotă Ø150</td><td>lung</td><td class="n">x 1400</td><td class="n">2000</td><td>în perete, în interiorul corpului S3, la 400 sub partea de sus; clapetă anti-retur</td></tr>
+    <tr><td class="c"><span class="dot" style="background:#7b1fa2"></span>D1</td><td>Plită inducție</td><td>lung</td><td class="n">x 1400</td><td class="n">600</td><td>circuit separat 32 A, 3×6 mm² (sau trifazic 5×2,5) – doză, nu priză</td></tr>
+    <tr><td class="c"><span class="dot" style="background:#7b1fa2"></span>P3</td><td>Mașină de spălat vase</td><td>lung</td><td class="n">x 2600</td><td class="n">450</td><td>în corpul chiuvetei, nu în spatele mașinii; circuit 16 A</td></tr>
+    <tr><td class="c"><span class="dot" style="background:#7b1fa2"></span>P4</td><td>Bloc 3 prize: cuptor + microunde + frigider</td><td>lung</td><td class="n">x 4000</td><td class="n">1510</td><td>în spatele microundelor (coloana 8). Cuptorul pe circuit separat 16 A, microundele și frigiderul pe alt circuit 16 A. Ștecherul frigiderului (neîncorporabil) ajunge la P4 printr-o gaură în peretele lateral al coloanei 8.</td></tr>
+    <tr><td class="c"><span class="dot" style="background:#d32f2f"></span>P2</td><td>Hotă integrată</td><td>lung</td><td class="n">x 1200</td><td class="n">2250</td><td>în corpul S3, deasupra hotei</td></tr>
+    <tr><td class="c"><span class="dot" style="background:#d32f2f"></span>P1</td><td>Priză dublă pe blat</td><td>lung</td><td class="n">x 800</td><td class="n">1100</td><td>circuit prize bucătărie 16 A</td></tr>
+    <tr><td class="c"><span class="dot" style="background:#d32f2f"></span>P5</td><td>Priză dublă pe blat</td><td>stâng</td><td class="n">d 1000</td><td class="n">1100</td><td>circuit prize bucătărie 16 A</td></tr>
+    <tr><td class="c"><span class="dot" style="background:#d32f2f"></span>P6</td><td>Priză dublă pe blat</td><td>stâng</td><td class="n">d 1800</td><td class="n">1100</td><td>circuit prize bucătărie 16 A</td></tr>
+  </table>
+  <p class="cap"><b>x</b> = distanța de la peretele stâng finisat, pe peretele lung · <b>d</b> = distanța de la fața peretelui lung, pe peretele stâng · <b>h</b> = înălțimea de la pardoseala finită, la axul dozei sau al țevii. Toate cotele sunt în mm.<br>
+  Circuite: plită 32 A · cuptor 16 A · MSV 16 A · microunde + frigider 16 A · prize blat + hotă 16 A. Toate circuitele trec prin diferențial de 30 mA.</p>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 11. LISTA CORPURILOR -->
+<section class="page">
+  <header><div><div class="sec">Mobilier</div><h2>Lista corpurilor</h2></div><div class="num">11</div></header>
+  <div class="cols">
+    <div>
+      <h3>Perete lung – jos și coloane (de la colț spre dreapta)</h3>
+      <table>
+        <tr><th>Nr.</th><th>Corp</th><th style="text-align:right">Lățime</th><th>Fronturi</th></tr>
+        <tr><td class="c">1+2</td><td>Bază colț orb</td><td class="n">1100</td><td>zonă oarbă 600 + ușă 500, acces prin ușă</td></tr>
+        <tr><td class="c">3</td><td>Bază plită</td><td class="n">600</td><td>3 sertare</td></tr>
+        <tr><td class="c">4</td><td>Cargo sticle</td><td class="n">200</td><td>front pe glisieră</td></tr>
+        <tr><td class="c">5</td><td>Mașină de spălat vase</td><td class="n">600</td><td>front integrat</td></tr>
+        <tr><td class="c">6</td><td>Bază chiuvetă</td><td class="n">900</td><td>2 uși</td></tr>
+        <tr><td class="c">7</td><td>Vitrină (coloană)</td><td class="n">300</td><td>ușă de sticlă, rafturi</td></tr>
+        <tr><td class="c">8</td><td>Coloană cuptor</td><td class="n">600</td><td>ușă jos · cuptor · microunde · ușă sus</td></tr>
+        <tr><td class="c">9</td><td>Frigider neîncorporabil (nișă 860)</td><td class="n">850</td><td>h 1800, liber pe pardoseală · corp deasupra 1900–2400, 1 ușă</td></tr>
+        <tr><td class="c">10</td><td>Filer la perete</td><td class="n">10</td><td>–</td></tr>
+      </table>
+      <h3>Perete stâng – jos (de la colț)</h3>
+      <table>
+        <tr><th>Nr.</th><th>Corp</th><th style="text-align:right">Lățime</th><th>Fronturi</th></tr>
+        <tr><td class="c">–</td><td>Filer de colț</td><td class="n">30</td><td>–</td></tr>
+        <tr><td class="c">L1</td><td>Bază sertare</td><td class="n">770</td><td>2 sertare egale</td></tr>
+        <tr><td class="c">L2</td><td>Bază sertare</td><td class="n">770</td><td>2 sertare egale</td></tr>
+        <tr><td class="c">–</td><td>Panou lateral</td><td class="n">60</td><td>–</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>Suspendate (h 900, de la 1500 la 2400, adâncime 350)</h3>
+      <table>
+        <tr><th>Nr.</th><th>Corp</th><th style="text-align:right">Lățime</th><th>Fronturi</th></tr>
+        <tr><td class="c">S1+2</td><td>Colț orb (perete lung)</td><td class="n">900</td><td>zonă oarbă 350 + placă 20 + ușă 530</td></tr>
+        <tr><td class="c">S3</td><td>Suspendat peste plită</td><td class="n">800</td><td>2 uși × 400; hotă încorporată în partea de jos, deasupra plitei</td></tr>
+        <tr><td class="c">–</td><td>Placă de colț (2 bucăți)</td><td class="n">20</td><td>se vede 20 mm pe fiecare perete</td></tr>
+        <tr><td class="c">S4</td><td>Suspendat (perete stâng)</td><td class="n">600</td><td>1 ușă</td></tr>
+        <tr><td class="c">S5</td><td>Suspendat (perete stâng)</td><td class="n">600</td><td>1 ușă</td></tr>
+        <tr><td class="c">S6</td><td>Suspendat (perete stâng)</td><td class="n">600</td><td>1 ușă</td></tr>
+        <tr><td class="c">–</td><td>Panou lateral</td><td class="n">60</td><td>–</td></tr>
+      </table>
+      <p class="cap" style="margin:-3mm 0 5mm">Perete stâng sus: 350 (colț) + 20 (placă) + 3 × 600 + 60 = 2230. Pe peretele lung sus: 350 + 20 + 530 + 800 = 1700.</p>
+      <h3>Cote generale</h3>
+      <table>
+        <tr><td>Soclu</td><td class="n">100</td></tr>
+        <tr><td>Blat: partea de sus / grosime / adâncime</td><td class="n">900 / 40 / 620</td></tr>
+        <tr><td>Corp jos: carcasă + front / spațiu tehnic în spate</td><td class="n">500 / 100</td></tr>
+        <tr><td>Între blat și suspendate</td><td class="n">600</td></tr>
+        <tr><td>Coloane / partea de sus a suspendatelor</td><td class="n">2400 / 2400</td></tr>
+        <tr><td>Lungime blat: perete lung / perete stâng</td><td class="n">3400 / 2230</td></tr>
+      </table>
+    </div>
+  </div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+<!-- 12. NOTE + ÎNTREBĂRI -->
+<section class="page">
+  <header><div><div class="sec">De reținut</div><h2>Note tehnice și întrebări deschise</h2></div><div class="num">12</div></header>
+  <div class="cols">
+    <div>
+      <h3>Note tehnice</h3>
+      <ul>
+        <li>Măsurați cotele de la peretele <b>finisat</b> (după tencuială și faianță) și de la pardoseala <b>finită</b>.</li>
+        <li>Țevile și cablurile trec prin <b>spațiul tehnic de 100 mm</b> din spatele corpurilor; în panoul din spate se fac decupaje.</li>
+        <li>Pe o rază de <b>600 mm de chiuvetă nu se pun prize</b>.</li>
+        <li>Prizele nu se pun în spatele mașinii de spălat vase, al cuptorului sau al frigiderului. Pentru aceste aparate se folosesc P3 (în corpul chiuvetei) și P4 (în spatele microundelor).</li>
+        <li>Plita are nevoie de un circuit separat de 32 A și de o doză de conexiune, nu de priză.</li>
+        <li>Hota evacuează afară prin H1 (Ø150), cu clapetă anti-retur.</li>
+        <li>Frigiderul neîncorporabil are nevoie de aer: 100 mm deasupra (până la corpul de sus), 5 mm pe fiecare parte în nișa de 860 și spațiu în spate, după manualul lui. Iese în față cu ~100–130 mm față de fronturi (adâncime presupusă 700).</li>
+        <li>Peretele lateral al coloanei 8 rămâne vizibil lângă frigider: se face din același material ca fronturile.</li>
+        <li>Mașina de spălat vase are nișă de 860 de la pardoseală până sub blat (potrivit pentru mașini de 82–87 cm), cu picioare reglabile.</li>
+        <li>Parapetul ferestrei e la doar ~100 mm deasupra blatului. Alegeți o baterie joasă sau rabatabilă, altfel geamul nu se poate deschide.</li>
+        <li>Toate cotele de instalații le confirmă electricianul și instalatorul după modelele exacte ale aparatelor.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box">
+        <h3>Întrebări deschise</h3>
+        <ul>
+          <li><b>Fereastra:</b> înălțimea reală a parapetului și a părții de sus (în desen am presupus 1000 / 2200).</li>
+          <li><b>Tavanul:</b> înălțimea reală (am presupus 2600) și unde e porțiunea în pantă după oglindire.</li>
+          <li><b>Gaz / centrală:</b> este ceva în bucătărie de care trebuie să ținem cont?</li>
+          <li><b>Ușa camerei:</b> unde e? De ea depind întrerupătoarele și lumina de pe tavan.</li>
+          <li><b>Aparatele:</b> adâncimea exactă a frigiderului (am presupus ~700) și modelele cuptorului și microundelor (nișă 380).</li>
+        </ul>
+      </div>
+      <p class="cap" style="margin-top:6mm">Modelul 3D interactiv (îl poți roti, are vederi și butoane pentru instalații și culori) este în fișierul <b>bucatarie.html</b> din același dosar.</p>
+    </div>
+  </div>
+  <footer><span>Bucătărie în L – proiect</span><span>rev. 5</span></footer>
+</section>
+
+</body>
+</html>

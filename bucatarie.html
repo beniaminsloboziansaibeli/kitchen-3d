@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bucătărie 3D</title>
+<style>
+  html,body{margin:0;height:100%;background:#fff;font-family:-apple-system,Helvetica,Arial,sans-serif;overflow:hidden}
+  #c{display:block;width:100%;height:100%}
+  #ui{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:6px;max-width:calc(100% - 24px)}
+  #ui .row{display:flex;flex-wrap:wrap;gap:6px}
+  #ui button{border:1px solid #333;background:#fff;padding:6px 10px;font-size:13px;cursor:pointer;border-radius:4px}
+  #ui button.on{background:#222;color:#fff}
+  #ui label{font-size:13px;display:flex;align-items:center;gap:4px;background:#fff;padding:4px 8px;border:1px solid #ccc;border-radius:4px}
+  #title{position:absolute;right:14px;bottom:12px;font-size:14px;color:#222;background:rgba(255,255,255,.9);padding:6px 10px;border:1px solid #bbb;border-radius:4px;text-align:right;line-height:1.35;max-width:46%}
+  body.shot #ui{display:none}
+  #legend{position:absolute;top:12px;right:12px;width:34%;max-height:calc(100% - 110px);overflow:auto;background:rgba(255,255,255,.96);border:1px solid #999;border-radius:4px;font-size:12.5px;padding:8px 10px;display:none}
+  #legend table{border-collapse:collapse;width:100%}
+  #legend td,#legend th{border-bottom:1px solid #ddd;padding:3px 4px;text-align:left;vertical-align:top}
+  #legend .sw{display:inline-block;width:12px;height:12px;border:1px solid #333;margin-right:4px;vertical-align:-1px}
+  #legend .sw.c{border-radius:50%}
+  #legend p{margin:6px 0 0;color:#333}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div class="row">
+    <button data-v="persp">Perspectivă</button>
+    <button data-v="persp2">Perspectivă 2</button>
+    <button data-v="front">Perete lung (față)</button>
+    <button data-v="left">Perete stâng</button>
+    <button data-v="top">Vedere de sus</button>
+  </div>
+  <div class="row">
+    <button data-s="tech">Tehnic</button>
+    <button data-s="A">A · Alb + stejar</button>
+    <button id="btnInst">Instalații (apă, prize)</button>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="chkUp" checked> Suspendate</label>
+    <label><input type="checkbox" id="chkDim" checked> Cote</label>
+    <label><input type="checkbox" id="chkLbl" checked> Etichete</label>
+  </div>
+</div>
+<div id="title"></div>
+<div id="legend"></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+/* Coordonate (mm): x = de-a lungul peretelui lung (0 = peretele stâng), y = în sus, z = dinspre peretele lung spre cameră. */
+const W = 5170, H = 2600;
+const SILL = 1000, WTOP = 2200, WIN0 = 1840, WIN1 = 1840 + 1430;
+const PL = 100, WT0 = 860, WT1 = 900;
+const UP0 = 1500, UP1 = 2400, TALL = 2400;
+const BACK = 100;              // spațiu în spate (instalații)
+const D = 600, CD = 580;       // fața frontului / fața carcasei (corp 480 + front 20 = 500)
+const UD = 350, UCD = 330;
+const WTD = 620;               // blat: iese 20 peste fronturi
+const GAP = 1.5;
+// piciorul stâng: colț 600 + filer 30 + 770 + 770 + panou 60
+const LZ = {c:600, f:630, l1:1400, l2:2170, end:2230};
+
+/* ===== materiale pe roluri ===== */
+const ROLES = ['bodyBase','bodyUp','bodyTall','frontBase','frontUp','frontTall','top','plinth','appl','hob','sink','dark','wall','floor','glass','frame','handle','splash','blind','fridge'];
+const M = {};
+for (const r of ROLES) M[r] = new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.9, metalness:0, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1});
+M.glass.transparent = true; M.glass.opacity = 0.35; M.glass.depthWrite = false;
+const edgeMat = new THREE.LineBasicMaterial({color:0x1a1a1a, transparent:true});
+const edgeMatLight = new THREE.LineBasicMaterial({color:0x9a9a9a, transparent:true});
+
+/* texturi procedurale */
+function rnd(seed){ let s=seed; return ()=>((s=Math.imul(s^s>>>15,0x2c1b3c6d)+0x297a2d39|0)>>>0)/4294967296; }
+function woodTex(base, dark, vertical, seed=7) {
+  const cv=document.createElement('canvas'); cv.width=cv.height=1024; const c=cv.getContext('2d'); const r=rnd(seed);
+  c.fillStyle=base; c.fillRect(0,0,1024,1024);
+  for(let i=0;i<260;i++){ const p=r()*1024, w=0.6+r()*2.6; c.strokeStyle=dark; c.globalAlpha=0.05+r()*0.16; c.lineWidth=w; c.beginPath();
+    for(let t=0;t<=1024;t+=32){ const off=Math.sin(t/180+p)*6 + Math.sin(t/57+i)*1.5; vertical ? (t?c.lineTo(p+off,t):c.moveTo(p+off,t)) : (t?c.lineTo(t,p+off):c.moveTo(t,p+off)); } c.stroke(); }
+  c.globalAlpha=1; const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; tx.anisotropy=8; return tx;
+}
+function stoneTex(base, vein, seed=3, n=14) {
+  const cv=document.createElement('canvas'); cv.width=cv.height=1024; const c=cv.getContext('2d'); const r=rnd(seed);
+  c.fillStyle=base; c.fillRect(0,0,1024,1024);
+  for(let i=0;i<n;i++){ c.strokeStyle=vein; c.globalAlpha=0.08+r()*0.22; c.lineWidth=0.8+r()*2.5; c.beginPath();
+    let x=r()*1024,y=r()*1024; c.moveTo(x,y); for(let k=0;k<6;k++){ c.bezierCurveTo(x+r()*300-150,y+r()*300-150,x+r()*300-150,y+r()*300-150,x+=r()*360-180,y+=r()*360-180);} c.stroke(); }
+  c.globalAlpha=1; const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; tx.anisotropy=8; return tx;
+}
+function tileTex(base, joint, nx, ny, wood) {
+  const cv=document.createElement('canvas'); cv.width=cv.height=512; const c=cv.getContext('2d');
+  if (wood) { c.drawImage(woodTex(base, joint, false, 11).image,0,0,512,512); c.strokeStyle='rgba(0,0,0,0.25)'; c.lineWidth=2;
+    for(let y=0;y<=512;y+=64){c.beginPath();c.moveTo(0,y);c.lineTo(512,y);c.stroke(); const o=(y/64%2)*180; for(let x=o;x<512;x+=360){c.beginPath();c.moveTo(x,y);c.lineTo(x,y+64);c.stroke();}} }
+  else { c.fillStyle=base; c.fillRect(0,0,512,512); c.strokeStyle=joint; c.lineWidth=4; c.strokeRect(0,0,512,512); }
+  const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; tx.wrapS=tx.wrapT=THREE.RepeatWrapping; tx.repeat.set(nx,ny); tx.anisotropy=8; return tx;
+}
+
+/* ===== scene ===== */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+const amb = new THREE.AmbientLight(0xffffff, 1.0); scene.add(amb);
+const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(3500, 5200, 6500); dl.target.position.set(2500,0,0); scene.add(dl, dl.target);
+dl.shadow.mapSize.set(4096,4096); Object.assign(dl.shadow.camera, {left:-4500,right:4500,top:4500,bottom:-4500,near:100,far:20000}); dl.shadow.bias=-0.0004; dl.shadow.normalBias=3;
+const dl2 = new THREE.DirectionalLight(0xffffff, 0.5); dl2.position.set(-4000, 3000, 2000); scene.add(dl2);
+
+const G = {};
+for (const n of ['walls','backWall','leftWall','rightWall','corner','long','left','upLong','upLeft','upCorner','handles','splash','dimFront','dimLeft','dimTop','labels']) { G[n] = new THREE.Group(); scene.add(G[n]); }
+const UPPERS = [G.upLong, G.upLeft, G.upCorner];
+
+function box(parent, x0,x1,y0,y1,z0,z1, role, o={}) {
+  const g = new THREE.BoxGeometry(x1-x0, y1-y0, z1-z0);
+  const m = new THREE.Mesh(g, M[role]);
+  m.position.set((x0+x1)/2, (y0+y1)/2, (z0+z1)/2);
+  m.castShadow = o.cast ?? true; m.receiveShadow = true;
+  if (o.edges !== false) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), o.edgeMat || edgeMat));
+  parent.add(m); return m;
+}
+function rbox(parent, run, s0,s1,y0,y1,d0,d1, role, o) {
+  return run === 'long' ? box(parent, s0,s1,y0,y1,d0,d1,role,o) : box(parent, d0,d1,y0,y1,s0,s1,role,o);
+}
+
+/* etichete */
+function makeLabel(text, h, o={}) {
+  const lines = String(text).split('\n'); const fs = 64, pad = 14, lh = fs*1.18;
+  const cv = document.createElement('canvas'); const cx = cv.getContext('2d');
+  const font = `${fs}px -apple-system,Helvetica,Arial,sans-serif`; cx.font = font;
+  cv.width = Math.ceil(Math.max(...lines.map(l => cx.measureText(l).width)) + pad*2); cv.height = Math.ceil(lines.length*lh + pad*1.2);
+  cx.font = font;
+  if (o.bg !== false) { cx.fillStyle = o.bg || 'rgba(255,255,255,0.92)'; cx.fillRect(0,0,cv.width,cv.height);
+    if (o.border) { cx.strokeStyle = o.border; cx.lineWidth = 4; cx.strokeRect(2,2,cv.width-4,cv.height-4); } }
+  cx.fillStyle = o.color || '#111'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  lines.forEach((l,i) => cx.fillText(l, cv.width/2, pad*0.6 + lh*(i+0.5)));
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true, toneMapped:false}));
+  const sh = h * lines.length * 1.18 + h*0.3; sp.scale.set(sh * cv.width/cv.height, sh, 1); sp.renderOrder = 10;
+  return sp;
+}
+function label(parent, text, x,y,z, h=70, o={}) { const s = makeLabel(text,h,o); s.position.set(x,y,z); parent.add(s); return s; }
+function lab(t, x,y,z, h=55, g='long') { const s = label(G.labels, t, x,y,z, h, {border:'#555'}); s.userData.g = g; return s; }
+
+/* cote */
+const dimMat = new THREE.LineBasicMaterial({color:0x0b4fa8, depthTest:false});
+function dim(parent, a, b, text, n, o={}) {
+  a = new THREE.Vector3(...a); b = new THREE.Vector3(...b); n = new THREE.Vector3(...n).normalize();
+  const dir = b.clone().sub(a).normalize(); const t = dir.clone().add(n).normalize().multiplyScalar(45);
+  const e = n.clone().multiplyScalar(60);
+  const pts = [a,b, a.clone().sub(t),a.clone().add(t), b.clone().sub(t),b.clone().add(t), a.clone().sub(e),a.clone().add(e), b.clone().sub(e),b.clone().add(e)];
+  const ls = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), dimMat); ls.renderOrder = 9; parent.add(ls);
+  const mid = a.clone().add(b).multiplyScalar(0.5).add(n.clone().multiplyScalar(o.off ?? 75));
+  if (o.shift) mid.add(new THREE.Vector3(...o.shift));
+  label(parent, text, mid.x, mid.y, mid.z, o.h || 75, {color: o.color || '#0b4fa8', bg:'rgba(255,255,255,0.9)'});
+}
+function chain(parent, axis, fixed, stops, n, o={}) {
+  for (let i=0;i<stops.length-1;i++) {
+    const a = {...fixed}, b = {...fixed}; a[axis] = stops[i]; b[axis] = stops[i+1];
+    dim(parent, [a.x,a.y,a.z], [b.x,b.y,b.z], String(Math.round(stops[i+1]-stops[i])), n, {...o, shift: (o.shifts && o.shifts[i]) || null});
+  }
+}
+
+/* ================= PEREȚI ================= */
+const RD = 3000, wl = {edgeMat:edgeMatLight};
+box(G.backWall, -100, W+100, 0, SILL, -250, 0, 'wall', wl);
+box(G.backWall, -100, W+100, WTOP, H, -250, 0, 'wall', wl);
+box(G.backWall, -100, WIN0, SILL, WTOP, -250, 0, 'wall', wl);
+box(G.backWall, WIN1, W+100, SILL, WTOP, -250, 0, 'wall', wl);
+const F = 60;
+// fereastra e cu 150 mai în spate (pervaz 150); geamul care se deschide: 700, în dreapta (balamale la x 3270)
+const WZ0 = -230, WZ1 = -150, SASH = 700, MUL = WIN1 - SASH;      // montant la 2570
+box(G.backWall, WIN0, WIN1, SILL, SILL+F, WZ0, WZ1, 'frame');
+box(G.backWall, WIN0, WIN1, WTOP-F, WTOP, WZ0, WZ1, 'frame');
+box(G.backWall, WIN0, WIN0+F, SILL+F, WTOP-F, WZ0, WZ1, 'frame');
+box(G.backWall, WIN1-F, WIN1, SILL+F, WTOP-F, WZ0, WZ1, 'frame');
+box(G.backWall, MUL-30, MUL+30, SILL+F, WTOP-F, WZ0, WZ1, 'frame');
+box(G.backWall, WIN0+F, WIN1-F, SILL+F, WTOP-F, -192, -188, 'glass', {edgeMat:edgeMatLight, cast:false});
+box(G.backWall, WIN0, WIN1, SILL-20, SILL, WZ1, 0, 'frame');                    // pervaz interior 150
+box(G.leftWall, -100, 0, 0, H, -100, RD, 'wall', wl);
+box(G.rightWall, W, W+100, 0, H, -100, RD, 'wall', wl);
+box(G.walls, -100, W+100, -20, 0, -100, RD, 'floor', wl);
+const floorGrid = (() => { const pts=[]; for(let x=0;x<=W;x+=500){pts.push(new THREE.Vector3(x,0.5,0),new THREE.Vector3(x,0.5,RD));}
+  for(let z=0;z<=RD;z+=500){pts.push(new THREE.Vector3(0,0.5,z),new THREE.Vector3(W,0.5,z));}
+  const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color:0xcfcfcf})); G.walls.add(l); return l; })();
+// faianță / panou între blat și suspendate (doar în variantele colorate)
+box(G.splash, 0, WIN0, WT1, UP0, -1, 0.5, 'splash', {edges:false});
+box(G.splash, WIN0, WIN1, WT1, SILL, -1, 0.5, 'splash', {edges:false});
+box(G.splash, WIN1, 3400, WT1, UP0, -1, 0.5, 'splash', {edges:false});
+box(G.splash, -0.5, 1, WT1, UP0, 0, LZ.end, 'splash', {edges:false});
+
+/* ================= CORPURI ================= */
+const handleSpecs = [];  // {run, s, y, d, len, vertical}
+function fronts(parent, run, s0, s1, bands, d0, d1, role, hpos) {
+  for (const f of bands) {
+    const a = (f.s0 ?? s0) + GAP, b = (f.s1 ?? s1) - GAP;
+    rbox(parent, run, a, b, f.y0 + GAP, f.y1 - GAP, d0, d1, f.role || role);
+    if (f.appl === 'oven' || f.appl === 'micro') {
+      const ih = f.appl === 'oven' ? [f.y0+90, f.y1-150] : [f.y0+60, f.y1-60];
+      const is = f.appl === 'oven' ? [a+60, b-60] : [a+40, b-180];
+      rbox(parent, run, is[0], is[1], ih[0], ih[1], d1, d1+2, 'dark');
+      if (f.appl === 'oven') rbox(parent, run, a+40, b-40, f.y1-110, f.y1-60, d1, d1+3, 'dark');
+      if (f.appl === 'oven') handleSpecs.push({run, s:(a+b)/2, y:f.y1-185, d:d1, len:b-a-160});
+    } else if (f.h !== false && !f.role) {
+      const w = b-a, len = w >= 590 ? 320 : (w >= 380 ? 160 : 128);
+      if (hpos === 'top') handleSpecs.push({run, s:f.hs ?? (a+b)/2, y:f.y1-55, d:d1, len});
+      else if (hpos === 'bottom') handleSpecs.push({run, s:(a+b)/2, y:f.y0+45, d:d1, len});
+      else if (hpos === 'side') handleSpecs.push({run, s:a+45, y:f.hy ?? (f.y0+f.y1)/2, d:d1, len:Math.min(450, (f.y1-f.y0)-200), vertical:true});
+    }
+  }
+}
+function base(parent, run, s0, s1, bands) {
+  rbox(parent, run, s0, s1, PL, WT0, BACK, CD, 'bodyBase');
+  fronts(parent, run, s0, s1, bands, CD, D, 'frontBase', 'top');
+}
+function upper(parent, run, s0, s1, bands) {
+  rbox(parent, run, s0, s1, UP0, UP1, 0, UCD, 'bodyUp');
+  fronts(parent, run, s0, s1, bands || [{y0:UP0, y1:UP1}], UCD, UD, 'frontUp', 'bottom');
+}
+
+/* --- 1+2: colț orb 1100 (zona oarbă 600 + ușă 500) --- */
+rbox(G.corner, 'long', BACK, 600, PL, WT0, BACK, CD, 'bodyBase');
+box(G.corner, BACK, 600-GAP, PL+GAP, WT0-GAP, CD, D, 'blind');                  // panou orb, ascuns în spatele piciorului stâng
+box(G.corner, BACK, 600, 0, PL, BACK, 550, 'plinth');                         // soclu colț – continuu cu ambele laturi
+box(G.corner, 0, WTD, WT0, WT1, 0, WTD, 'top');
+const L = G.long;
+rbox(L, 'long', 600, 1100, PL, WT0, BACK, CD, 'bodyBase');
+fronts(L, 'long', 600, 1100, [{y0:PL,y1:WT0}], CD, D, 'frontBase', 'top');
+lab('1+2 · colț orb 1100\nacces prin ușa 500', 850, 480, D+5, 50);
+box(L, 600, 4300, 0, PL, BACK, 550, 'plinth');
+const B = [
+  [1100,1700, [{y0:PL,y1:380},{y0:380,y1:620},{y0:620,y1:WT0}], '3 · plită 600\n3 sertare'],
+  [1700,1900, [{y0:PL,y1:WT0}], '4\ncargo\n200'],
+  [1900,2500, [{y0:PL,y1:WT0}], '5 · MSV 600\nfront integrat'],
+  [2500,3400, [{y0:PL,y1:WT0,s1:2950},{y0:PL,y1:WT0,s0:2950}], '6 · chiuvetă 900\n2 uși'],
+];
+for (const [s0,s1,bands,t] of B) { base(L,'long',s0,s1,bands); lab(t, (s0+s1)/2, 480, D+5, s1-s0<300?45:55); }
+box(L, WTD, 3400, WT0, WT1, 0, WTD, 'top');
+// plită
+box(L, 1110, 1690, WT1, WT1+6, 60, 570, 'hob');
+const ringMat = new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:0.8});
+for (const [cx,cz,r] of [[1260,190,95],[1540,190,80],[1260,440,80],[1540,440,95]])
+  L.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:48},(_,i)=>new THREE.Vector3(cx+r*Math.cos(i/48*Math.PI*2), WT1+7, cz+r*Math.sin(i/48*Math.PI*2)))), ringMat));
+// chiuvetă + baterie
+// Cuvă simplă 600 (fără picurător), baterie în colțul stânga-spate la x 2505, în afara cercului geamului
+// Chiuvetă V2: 905 cu picurător mic (340) în stânga, peste MSV; cuvă 420.
+// Bateria la x 2540, z 140: tija și furtunurile intră în corpul chiuvetei (interior de la 2518, spatele de la 108),
+// iar geamul de 700 trece pe lângă ea (distanța liberă e calculată în vederea de sus).
+const SINK_V = 2;
+const SINK = {x0:2130, x1:3035, bx0:2585, bx1:3005, tapX:2540, tapZ:140, d0:2160, d1:2500};
+box(L, SINK.x0, SINK.x1, WT1, WT1+4, 55, 570, 'sink');
+box(L, SINK.bx0, SINK.bx1, WT1+4.5, WT1+5, 140, 530, 'dark');
+if (SINK_V === 2) {                                   // picurător: nervuri
+  for (let z = 160; z <= 500; z += 42) box(L, SINK.d0, SINK.d1, WT1+4.2, WT1+4.6, z, z+10, 'dark', {edges:false});
+  lab('picurător 340\npeste MSV', (SINK.d0+SINK.d1)/2, 1040, 400, 40);
+}
+{ const tap = new THREE.Mesh(new THREE.CylinderGeometry(18,22,300,20), M.sink); tap.position.set(SINK.tapX, WT1+150, SINK.tapZ); tap.castShadow=true; L.add(tap);
+  const sp = new THREE.Mesh(new THREE.CylinderGeometry(12,12,200,16), M.sink); sp.rotation.x = Math.PI/2; sp.position.set(SINK.tapX, WT1+290, SINK.tapZ+100); L.add(sp); }
+
+/* --- coloane --- */
+{ const s0=3400, s1=3700, t=18;     // 7 vitrină
+  box(L, s0, s0+t, PL, TALL, BACK, CD, 'bodyTall'); box(L, s1-t, s1, PL, TALL, BACK, CD, 'bodyTall');
+  box(L, s0+t, s1-t, PL, PL+t, BACK, CD, 'bodyTall'); box(L, s0+t, s1-t, TALL-t, TALL, BACK, CD, 'bodyTall');
+  box(L, s0+t, s1-t, PL, TALL, BACK, BACK+8, 'bodyTall');
+  for (const y of [560, 1000, 1440, 1880]) box(L, s0+t, s1-t, y, y+18, BACK+8, CD-20, 'bodyTall');
+  const a=s0+GAP, b=s1-GAP, y0=PL+GAP, y1=TALL-GAP, fw=50;
+  box(L, a, b, y0, y0+fw, CD, D, 'frontTall'); box(L, a, b, y1-fw, y1, CD, D, 'frontTall');
+  box(L, a, a+fw, y0+fw, y1-fw, CD, D, 'frontTall'); box(L, b-fw, b, y0+fw, y1-fw, CD, D, 'frontTall');
+  box(L, a+fw, b-fw, y0+fw, y1-fw, CD+8, CD+12, 'glass', {cast:false});
+  handleSpecs.push({run:'long', s:a+28, y:1150, d:D, len:450, vertical:true});
+  lab('7 · vitrină\n300\nsticlă', 3550, 1250, D+5, 48);
+}
+rbox(L,'long',3700,4300,PL,TALL,BACK,CD,'bodyTall');
+fronts(L,'long',3700,4300,[{y0:PL,y1:720,hy:470},{y0:720,y1:1320,role:'appl',appl:'oven'},{y0:1320,y1:1700,role:'appl',appl:'micro'},{y0:1700,y1:TALL,hy:2080}],CD,D,'frontTall','side');
+lab('8 · coloană\ncuptor 600', 4000, 420, D+5, 55);
+// 9 · frigider neîncorporabil 850×1800 (adâncime presupusă 700) + corp deasupra
+const FR = {x0:4305, x1:5155, h:1800, z0:30, z1:730};
+rbox(L,'long',4300,5160,1900,TALL,BACK,CD,'bodyTall');
+fronts(L,'long',4300,5160,[{y0:1900,y1:TALL,hy:2150}],CD,D,'frontTall','side');
+box(L, FR.x0, FR.x1, 25, FR.h, FR.z0, FR.z1-20, 'fridge');                 // corp frigider
+const FM = (FR.x0+FR.x1)/2;
+box(L, FR.x0+2, FM-2, 30, FR.h-5, FR.z1-20, FR.z1, 'fridge');             // ușa stângă
+box(L, FM+2, FR.x1-2, 30, FR.h-5, FR.z1-20, FR.z1, 'fridge');             // ușa dreaptă
+for (const hx of [FM-30, FM+30]) handleSpecs.push({run:'long', s:hx, y:1150, d:FR.z1, len:600, vertical:true});
+for (const fx of [FR.x0+40, FR.x1-40]) box(L, fx-20, fx+20, 0, 25, FR.z1-80, FR.z1-40, 'dark');  // picioare
+lab('9 · frigider\nneîncorporabil\n850×1800', 4730, 1100, FR.z1+5, 55);
+lab('corp deasupra\n860', 4730, 2150, D+5, 45);
+box(L, 5160, 5170, 0, TALL, 0, D, 'frontTall');
+lab('10 · filer 10', 5000, 2490, D+5, 45);
+
+/* --- perete stâng: bază --- */
+const LF = G.left;
+box(LF, BACK, 550, 0, PL, 550, LZ.l2, 'plinth');                          // soclu perete stâng, lipit de soclul din colț
+box(LF, CD, D, PL, WT0, LZ.c, LZ.f, 'frontBase');                       // filer de colț 30
+lab('filer\n30', D+5, 650, 615, 40, 'left');
+for (const [s0,s1,n] of [[LZ.f,LZ.l1,'L1'],[LZ.l1,LZ.l2,'L2']]) {
+  base(LF,'left',s0,s1,[{y0:PL,y1:480},{y0:480,y1:WT0}]);
+  lab(`${n} · bază 770\n2 sertare`, D+5, 420, (s0+s1)/2, 55, 'left');
+}
+box(LF, 0, D, 0, WT0, LZ.l2, LZ.end, 'frontBase');                       // panou lateral 60
+box(LF, 0, WTD, WT0, WT1, WTD, LZ.end, 'top');
+
+/* --- suspendate --- */
+// Colț: S1+2 pe peretele lung intră orb în colț (carcasă 0..1100). Plăci de 20 mm în colț,
+// vizibile 20 mm pe fiecare față; ușile încep la 350 + 20 = 370.
+const UPC = UD + 20;   // 370
+box(G.upCorner, 0, UPC, UP0, UP1, 0, UCD, 'bodyUp');                        // partea oarbă a lui S1+2
+box(G.upCorner, 0, UD-20, UP0, UP1, UCD, UD, 'bodyUp', {edges:false});      // spatele plăcii stângi (ascuns)
+box(G.upCorner, UD, UPC, UP0, UP1, 0, UD, 'frontUp');                       // placă 20 – fața peretelui lung
+box(G.upCorner, 0, UD, UP0, UP1, UD, UPC, 'frontUp');                       // placă 20 – fața peretelui stâng
+lab('placă\n20', 360, 1700, UD+30, 34, 'upCorner');
+upper(G.upLong,'long',UPC,900);
+lab('S1+2 · 900 (colț orb)\nușă 530', 635, 1880, UD+5, 50, 'upLong');
+upper(G.upLong,'long',900,1700,[{y0:UP0,y1:UP1,s1:1300},{y0:UP0,y1:UP1,s0:1300}]);
+box(G.upLong, 1110, 1690, UP0-10, UP0, 30, 310, 'appl');                    // hotă încorporată sub corp, deasupra plitei
+lab('S3 · 800\n2 uși × 400\nhotă dedesubt', 1300, 1880, UD+5, 50, 'upLong');
+const UL = [UPC, UPC+600, UPC+1200, UPC+1800];                              // 370 · 970 · 1570 · 2170
+for (let i=0;i<3;i++) { upper(G.upLeft,'left',UL[i],UL[i+1]); lab(`S${4+i} · 600`, UD+5, 1880, (UL[i]+UL[i+1])/2, 55, 'upLeft'); }
+box(G.upLeft, 0, UD, UP0, UP1, UL[3], LZ.end, 'frontUp');                   // panou lateral 60
+
+/* --- mânere --- */
+for (const h of handleSpecs) {
+  const len = h.len, th = 12, out = 30;
+  const [s0,s1,y0,y1] = h.vertical ? [h.s-th/2, h.s+th/2, h.y-len/2, h.y+len/2] : [h.s-len/2, h.s+len/2, h.y-th/2, h.y+th/2];
+  const grp = h.grp ? G[h.grp] : h.d === UD ? (h.run==='long' ? G.upLong : G.upLeft) : (h.run==='long' ? G.long : G.left);
+  const hg = new THREE.Group(); grp.add(hg); hg.userData.handle = true;
+  rbox(hg, h.run, s0, s1, y0, y1, h.d+out-th, h.d+out, 'handle', {edges:false});
+  // picioare
+  for (const p of [-1,1]) { const c = h.vertical ? [h.s-th/2,h.s+th/2, h.y+p*(len/2-10)-6, h.y+p*(len/2-10)+6] : [h.s+p*(len/2-10)-6, h.s+p*(len/2-10)+6, h.y-th/2, h.y+th/2];
+    rbox(hg, h.run, c[0], c[1], c[2], c[3], h.d, h.d+out-th, 'handle', {edges:false}); }
+}
+const handleGroups = []; scene.traverse(o => { if (o.userData.handle) handleGroups.push(o); });
+
+/* ================= COTE ================= */
+const DF = G.dimFront, zF = 720;
+chain(DF, 'x', {x:0,y:-170,z:zF}, [0,1100,1700,1900,2500,3400,3700,4300,5160], [0,1,0], {off:-90});
+dim(DF, [5160,-170,zF],[5170,-170,zF], '10', [0,1,0], {off:-90, shift:[90,0,0]});
+dim(DF, [0,-420,zF],[3400,-420,zF], 'blat 3400', [0,1,0], {off:-90});
+dim(DF, [0,170,zF],[600,170,zF], 'zonă oarbă 600', [0,1,0], {off:60, h:45});
+dim(DF, [5060,0,zF+40],[5060,1800,zF+40], 'frigider 1800', [-1,0,0], {off:110, h:55});
+chain(DF, 'x', {x:0,y:1420,z:zF}, [0,350,370,900,1300,1700], [0,1,0], {off:-70, h:55, shifts:[null,[0,-75,0],null,null,null]});
+chain(DF, 'x', {x:0,y:2560,z:zF}, [0, WIN0, WIN1, W], [0,1,0]);
+dim(DF, [0,2800,zF],[W,2800,zF], 'perete lung 5170', [0,1,0]);
+dim(DF, [WIN1,2240,zF],[3400,2240,zF], '130', [0,1,0], {off:-80});
+chain(DF, 'y', {x:W+330,y:0,z:zF}, [0,PL,WT1,UP0,UP1,H], [1,0,0], {off:130});
+chain(DF, 'y', {x:WIN0+260,y:0,z:zF}, [WT1,SILL,WTOP], [1,0,0], {off:-110, shifts:[[0,25,0],null]});
+label(DF,'parapet 1000 / sus 2200 (presupus)', (WIN0+WIN1)/2, 2120, zF, 55, {color:'#b3261e'});
+label(DF,'tavan 2600 (presupus)', 1000, 2470, zF, 50, {color:'#b3261e'});
+
+const DLf = G.dimLeft, xL = 720, ZS = [0,LZ.c,LZ.f,LZ.l1,LZ.l2,LZ.end];
+chain(DLf, 'z', {x:xL,y:-170,z:0}, ZS, [0,1,0], {off:-90, shifts:[null,[0,-110,0],null,null,[0,0,110]]});
+dim(DLf, [xL,-470,0],[xL,-470,LZ.end], `blat perete stâng ${LZ.end}`, [0,1,0], {off:-90});
+chain(DLf, 'z', {x:xL,y:2560,z:0}, [0,350,370,970,1570,2170,2230], [0,1,0], {shifts:[null,[0,90,0],null,null,null,[0,0,110]]});
+chain(DLf, 'y', {x:xL,y:0,z:LZ.end+330}, [0,PL,WT1,UP0,UP1,H], [0,0,1], {off:130});
+dim(DLf, [xL,1150,0],[xL,1150,BACK], 'spațiu 100', [0,1,0], {off:60, h:45});
+
+const DT = G.dimTop, yT = 2750;
+chain(DT, 'x', {x:0,y:yT,z:-330}, [0, WIN0, WIN1, W], [0,0,-1], {off:110});
+dim(DT, [0,yT,-650],[W,yT,-650], '5170', [0,0,-1], {off:110});
+chain(DT, 'x', {x:0,y:yT,z:900}, [0,1100,1700,1900,2500,3400,3700,4300,5160], [0,0,1], {off:110});
+dim(DT, [0,yT,1250],[3400,yT,1250], 'blat 3400', [0,0,1], {off:110});
+chain(DT, 'z', {x:-330,y:yT,z:0}, ZS, [-1,0,0], {off:170, shifts:[null,[-90,0,0],null,null,[-60,0,120]]});
+dim(DT, [-750,yT,0],[-750,yT,LZ.end], String(LZ.end), [-1,0,0], {off:150});
+chain(DT, 'z', {x:2000,y:yT,z:0}, [0,BACK,CD,D,WTD], [1,0,0], {off:150, h:55, shifts:[null,null,[0,0,-25],[0,0,25]]});
+dim(DT, [1450,yT,0],[1450,yT,UD], '350', [1,0,0], {off:120});
+{ // geam 700, balamale la (WIN1, -150): sfert de cerc pe care îl mătură când se deschide spre interior
+  const arcMat = new THREE.LineDashedMaterial({color:0xb3261e, dashSize:40, gapSize:25, depthTest:false});
+  const mk = (y, grp) => {
+    const pts = []; for (let i=0;i<=48;i++){ const t = i/48*Math.PI/2; pts.push(new THREE.Vector3(WIN1 - SASH*Math.cos(t), y, WZ1 + SASH*Math.sin(t))); }
+    pts.push(new THREE.Vector3(WIN1, y, WZ1));
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), arcMat); l.computeLineDistances(); l.renderOrder = 9; grp.add(l);
+  };
+  mk(yT, DT);
+  label(DT, 'geam 700 deschis', WIN1-200, yT, 250, 50, {color:'#b3261e'});
+  // distanța liberă de la baterie la cerc, pe rază
+  const c = new THREE.Vector3(WIN1, yT, WZ1), tp = new THREE.Vector3(SINK.tapX, yT, SINK.tapZ);
+  const dir = c.clone().sub(tp).normalize(), rTap = 22;
+  const a0 = tp.clone().add(dir.clone().multiplyScalar(rTap)), a1 = c.clone().sub(dir.clone().multiplyScalar(SASH));
+  const free = Math.round(a0.distanceTo(a1));
+  dim(DT, a0.toArray(), a1.toArray(), `liber ${free}`, [dir.z, 0, -dir.x], {off:-110, h:50, color:'#b3261e'});
+  dim(DT, [0,yT,-150],[SINK.tapX,yT,-150], `baterie x ${SINK.tapX}`, [0,0,1], {off:-80, h:50});
+  window.__tapClear = free;
+}
+dim(DT, [4730,yT,0],[4730,yT,730], 'frigider ~730', [1,0,0], {off:200, h:55});
+
+/* ================= SCHEME DE CULOARE ================= */
+const T = {};
+function tex(k, f) { return T[k] || (T[k] = f()); }
+const oakV = () => tex('oakV',()=>woodTex('#b98b5e','#6e4826',true,4));
+const SCHEMES = {
+  tech: {name:'Tehnic (fără materiale)'},
+  A: {name:'A · Alb mat + stejar natural, mânere negre',
+      roles:{frontBase:{c:0xf3f1ec,r:0.85}, frontUp:{c:0xf3f1ec,r:0.85}, frontTall:{c:0xf3f1ec,r:0.85}, blind:{c:0xf3f1ec}, fridge:{c:0x8c9093,r:0.4,m:0.55},
+             bodyBase:{c:0xf3f1ec}, bodyUp:{c:0xf3f1ec}, bodyTall:{c:0xf3f1ec}, plinth:{c:0xe8e5df},
+             top:{map:()=>tex('oakTop',()=>woodTex('#c7a888','#7a5532',false,5)),r:0.6},
+             splash:{map:()=>tex('oakSplash',()=>woodTex('#c7a888','#7a5532',false,9)),r:0.6},
+             handle:{c:0x1b1b1b,r:0.4,m:0.6}, appl:{c:0x1c1e20,r:0.25,m:0.3}, hob:{c:0x101112,r:0.15}, sink:{c:0x2b2b2b,r:0.6},
+             dark:{c:0x0c0d0e,r:0.1}, wall:{c:0xf2efe9}, floor:{map:()=>tex('tileA',()=>tileTex('#d7d3cc','#b9b4ac',9,5)),r:0.7},
+             glass:{c:0xd7e8ee}, frame:{c:0xfafafa}}},
+  B: {name:'B · Verde salvie mat + blat alb marmorat, mânere alamă',
+      roles:{frontBase:{c:0x93a089,r:0.85}, frontUp:{c:0x93a089,r:0.85}, frontTall:{c:0x93a089,r:0.85}, blind:{c:0x93a089},
+             bodyBase:{c:0x93a089}, bodyUp:{c:0x93a089}, bodyTall:{c:0x93a089}, plinth:{c:0x7f8b76},
+             top:{map:()=>tex('marble',()=>stoneTex('#f1efea','#8c8a86',3,16)),r:0.25},
+             splash:{map:()=>tex('marbleS',()=>stoneTex('#f1efea','#8c8a86',8,10)),r:0.25},
+             handle:{c:0xc29a4b,r:0.3,m:0.9}, appl:{c:0xa7aaad,r:0.35,m:0.85}, hob:{c:0x111213,r:0.15}, sink:{c:0xb9bcbf,r:0.3,m:0.9},
+             dark:{c:0x0c0d0e,r:0.1}, wall:{c:0xf4f1ea}, floor:{map:()=>tex('oakFloor',()=>tileTex('#c8a37c','#7a5532',4,3,true)),r:0.6},
+             glass:{c:0xd7e8ee}, frame:{c:0xfafafa}}},
+  C: {name:'C · Antracit jos + stejar sus și coloane, blat alb',
+      roles:{frontBase:{c:0x3a3c3f,r:0.8}, bodyBase:{c:0x3a3c3f}, blind:{c:0x3a3c3f}, plinth:{c:0x2f3134},
+             frontUp:{map:oakV,r:0.65}, bodyUp:{map:oakV,r:0.65},
+             frontTall:{map:oakV,r:0.65}, bodyTall:{map:oakV,r:0.65},
+             top:{map:()=>tex('marbleC',()=>stoneTex('#ecebe7','#b4b1ab',5,8)),r:0.35},
+             splash:{map:()=>tex('marbleCS',()=>stoneTex('#ecebe7','#b4b1ab',12,6)),r:0.35},
+             handle:{c:0x151515,r:0.4,m:0.6}, appl:{c:0x1c1e20,r:0.25,m:0.3}, hob:{c:0x101112,r:0.15}, sink:{c:0x1f1f1f,r:0.6},
+             dark:{c:0x0c0d0e,r:0.1}, wall:{c:0xf4f3f0}, floor:{map:()=>tex('tileC',()=>tileTex('#b9b6b0','#9e9a93',6,3)),r:0.75},
+             glass:{c:0xd7e8ee}, frame:{c:0x2e2e2e}}},
+};
+const TECH = {bodyBase:0xf3f3f1, bodyUp:0xf3f3f1, bodyTall:0xf3f3f1, frontBase:0xfdfdfd, frontUp:0xfdfdfd, frontTall:0xfdfdfd, blind:0xf3f3f1, fridge:0xd6d6d6,
+  top:0xe4e4e4, plinth:0xc4c4c4, appl:0xa9a9a9, hob:0x6a6a6a, sink:0xa9a9a9, dark:0x6a6a6a, wall:0xececec, floor:0xe0e0e0, glass:0xd3e6ee, frame:0xf8f8f8, handle:0x444444, splash:0xffffff};
+let scheme = 'tech';
+function applyScheme(s) {
+  scheme = s; const S = SCHEMES[s];
+  for (const r of ROLES) {
+    const m = M[r];
+    if (s === 'tech') { m.color.setHex(TECH[r]); m.map = null; m.roughness = 0.95; m.metalness = 0; }
+    else { const d = S.roles[r] || {c:TECH[r]}; m.map = d.map ? d.map() : null; m.color.setHex(d.map ? 0xffffff : d.c); m.roughness = d.r ?? 0.85; m.metalness = d.m ?? 0; }
+    m.needsUpdate = true;
+  }
+  M.glass.opacity = 0.35;
+  const tech = s === 'tech';
+  edgeMat.opacity = tech ? 1 : 0.18; edgeMatLight.opacity = tech ? 1 : 0.15;
+  G.handles.visible = !tech; handleGroups.forEach(h => h.visible = !tech);
+  G.splash.visible = !tech; floorGrid.visible = tech;
+  renderer.shadowMap.enabled = !tech; dl.castShadow = !tech;
+  amb.intensity = tech ? 1.0 : 0.35; dl.intensity = tech ? 1.6 : 2.2; scene.environmentIntensity = tech ? 0.5 : 0.75;
+  renderer.toneMapping = tech ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+  scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  document.querySelectorAll('#ui button[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+}
+
+
+/* ================= INSTALAȚII ================= */
+const TYPES = {
+  priza:{c:'#d32f2f', sq:1, n:'Priză 230 V (dublă pe blat)'},
+  forta:{c:'#7b1fa2', sq:1, n:'Circuit separat (aparat mare)'},
+  doza:{c:'#ef6c00', sq:1, n:'Doză de conexiune'},
+  rece:{c:'#1565c0', r:35, n:'Apă rece'},
+  cald:{c:'#e53935', r:35, n:'Apă caldă'},
+  canal:{c:'#424242', r:50, n:'Canalizare Ø50'},
+  aer:{c:'#2e7d32', r:75, n:'Evacuare hotă Ø150'},
+};
+// wall: 'long' (x de la peretele stâng) | 'left' (distanța de la peretele lung)
+const INST = [
+  ['long','P1','priza', 800,1100,'Priză dublă pe blat','circuit prize bucătărie 16 A'],
+  ['long','D1','forta',1400, 600,'Plită inducție','circuit separat 32 A, cablu 3×6 mm² (sau trifazic 5×2,5) – doză, nu priză; în spatele corpului 3'],
+  ['long','P2','priza',1200,2250,'Hotă integrată','în corpul S3 (800), deasupra hotei'],
+  ['long','H1','aer',  1400,UP1-400,'Ieșire hotă Ø150','în perete, în interiorul corpului S3, la 400 sub partea de sus a corpului'],
+  ['long','P3','forta',3280, 450,'Mașină de spălat vase','în corpul chiuvetei (dreapta), NU în spatele mașinii; circuit 16 A'],
+  ['long','A1','rece', 2640, 550,'Apă rece','robinet dublu: chiuvetă + MSV', [-190, 0]],
+  ['long','A2','cald', 2950, 550,'Apă caldă','robinet colțar', [190, 0]],
+  ['long','C1','canal',2795, 420,'Canalizare Ø50','sub centrul cuvei; pantă min. 2 %; furtunul MSV se leagă la sifon', [0, -245]],
+  ['long','P4','forta',4000,1510,'Bloc 3 prize: cuptor + microunde + frigider','în perete, în spatele microundelor (coloana 8). Cuptorul pe circuit separat 16 A, microundele + frigiderul pe alt circuit 16 A. Ștecherul frigiderului (neîncorporabil) ajunge la P4 printr-o gaură în peretele lateral al coloanei 8'],
+  ['left','P5','priza',1000,1100,'Priză dublă pe blat','circuit prize bucătărie 16 A'],
+  ['left','P6','priza',1800,1100,'Priză dublă pe blat','circuit prize bucătărie 16 A'],
+];
+G.inst = new THREE.Group(); scene.add(G.inst);
+G.instLong = new THREE.Group(); G.instLeft = new THREE.Group(); G.inst.add(G.instLong, G.instLeft);
+for (const [wall, code, t, s, h, , , sh] of INST) {
+  const T = TYPES[t];
+  const geo = T.sq ? new THREE.PlaneGeometry(90, 90) : new THREE.CircleGeometry(T.r, 40);
+  const mk = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color:T.c, depthTest:false, depthWrite:false, transparent:true, side:THREE.DoubleSide, toneMapped:false}));
+  mk.renderOrder = 11;
+  const ring = new THREE.LineLoop(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color:0x000000, depthTest:false, transparent:true}));
+  ring.renderOrder = 12; mk.add(ring);
+  const g = wall === 'long' ? G.instLong : G.instLeft;
+  if (wall === 'long') mk.position.set(s, h, 3); else { mk.position.set(3, h, s); mk.rotation.y = Math.PI/2; }
+  g.add(mk);
+  const off = T.r ? T.r + 70 : 115;
+  const [dx,dy] = sh || [0,0];
+  const lp = wall === 'long' ? [s+dx, h+off+dy, 4] : [4, h+off+dy, s+dx];
+  const lb = label(g, `${code} · h ${h}`, ...lp, 58, {color:T.c, bg:'rgba(255,255,255,0.95)', border:T.c}); lb.renderOrder = 13;
+}
+// zonă fără prize: ±600 de chiuvetă
+{ const zx0 = SINK.x0-600, zx1 = SINK.x1+600;
+  const z = new THREE.Mesh(new THREE.PlaneGeometry(zx1-zx0, UP0-WT1), new THREE.MeshBasicMaterial({color:0xd32f2f, transparent:true, opacity:0.10, depthTest:false}));
+  z.position.set((zx0+zx1)/2, (WT1+UP0)/2, 2); z.renderOrder = 7; G.instLong.add(z);
+  label(G.instLong, 'fără prize: ±600 de chiuvetă', (zx0+zx1)/2, 1400, 4, 40, {color:'#b3261e'}); }
+const instMat = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.55, depthWrite:false});
+const CAB = [G.corner, G.long, G.left, G.upLong, G.upLeft, G.upCorner];
+CAB.forEach(g => g.traverse(o => { if (o.isMesh && !o.userData.m) o.userData.m = o.material; }));
+let inst = false;
+function legendHTML(wall) {
+  const rows = INST.filter(r => !wall || r[0] === wall).map(([w,code,t,s,h,what,note]) => {
+    const T = TYPES[t];
+    return `<tr><td><span class="sw${T.r?' c':''}" style="background:${T.c}"></span><b>${code}</b></td><td>${what}<br><span style="color:#666">${note}</span></td><td>${w==='long'?'x':'d'} ${s}</td><td>h ${h}</td></tr>`; }).join('');
+  return `<b>Instalații – ${wall==='long'?'peretele lung':wall==='left'?'peretele stâng':'toți pereții'}</b>
+  <table><tr><th>Cod</th><th>Ce</th><th>${wall==='left'?'d*':'x*'}</th><th>h**</th></tr>${rows}</table>
+  <p>* x = de la peretele stâng finisat; d = pe peretele stâng, de la fața peretelui lung. ** h = de la pardoseala finită. Mm, axul doza / țeava.</p>
+  <p>Spațiul de 100 mm din spatele corpurilor e pentru țevi și cabluri. Toate circuitele prin diferențial 30 mA. Cotele finale le confirmă instalatorul după modelele aparatelor.</p>`;
+}
+/* ================= CAMERE / VEDERI ================= */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const pcam = new THREE.PerspectiveCamera(42, 1, 10, 50000);
+const ocam = new THREE.OrthographicCamera(-1,1,1,-1,-50000,50000);
+let cam = pcam, controls;
+
+const VIEWS = {
+  persp:  {name:'Perspectivă din cameră', type:'p', pos:[4600,1750,4700], tgt:[2100,1050,500], dims:[], hide:[]},
+  persp2: {name:'Perspectivă spre coloane', type:'p', pos:[300,1650,4300], tgt:[3700,1150,300], dims:[], hide:['leftWall']},
+  front:  {name:'Elevație perete lung (fără piciorul din stânga)', type:'o', dir:[0,0,1], up:[0,1,0], box:[-500,W+700,-700,3000], dims:['dimFront'], hide:['left','upLeft','rightWall','leftWall']},
+  left:   {name:'Elevație perete stâng (piciorul L)', type:'o', dir:[1,0,0], up:[0,1,0], box:[-300,2950,-700,2950], dims:['dimLeft'], hide:['long','upLong','rightWall','leftWall']},
+  top:    {name:'Vedere de sus (suspendatele transparente)', type:'o', dir:[0,1,0], up:[0,0,-1], box:[-1050,W+300,-900,2550], dims:['dimTop'], hide:[], ghostUp:true, noLabels:true},
+};
+let current = 'persp';
+const ghostMat = new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.15, depthWrite:false});
+UPPERS.forEach(g => g.traverse(o => { if (o.isMesh) o.userData.m = o.material; }));
+
+function setView(v) {
+  current = v; const V = VIEWS[v]; const tech = scheme === 'tech';
+  ['dimFront','dimLeft','dimTop'].forEach(n => G[n].visible = V.dims.includes(n) && chkDim.checked);
+  ['long','left','upLong','upLeft','rightWall','leftWall','backWall'].forEach(n => G[n].visible = !V.hide.includes(n));
+  UPPERS.forEach(g => { if (!chkUp.checked) g.visible = false; else if (g !== G.upLong && g !== G.upLeft) g.visible = true; });
+  G.labels.children.forEach(s => { const g = s.userData.g; s.visible = G[g].visible && !(g.startsWith('up') && V.ghostUp); });
+  G.labels.visible = chkLbl.checked && !V.noLabels;
+  CAB.forEach(g => g.traverse(o => { if (o.isMesh && o.userData.m) o.material = inst ? instMat : (V.ghostUp && UPPERS.includes(g) ? ghostMat : o.userData.m); }));
+  G.inst.visible = inst; G.instLong.visible = !V.hide.includes('long'); G.instLeft.visible = v === 'left' || V.type === 'p' || v === 'top';
+  if (inst) G.labels.visible = false;
+  const lg = document.getElementById('legend'); lg.style.display = inst && !(V.type === 'p' && document.body.classList.contains('shot')) ? 'block' : 'none';
+  if (inst) lg.innerHTML = legendHTML(v === 'front' ? 'long' : v === 'left' ? 'left' : null);
+  const aspect = innerWidth/innerHeight;
+  // suprascriere cameră din URL: ?cam=x,y,z&tgt=x,y,z&fov=.. (perspectivă) sau ?box=u0,u1,v0,v1 (ortografic)
+  const Q = new URLSearchParams(location.search), num = k => Q.get(k) && Q.get(k).split(',').map(Number);
+  if (V.type === 'p' && num('cam')) { V.pos = num('cam'); V.tgt = num('tgt') || V.tgt; }
+  if (V.type === 'p') pcam.fov = +(Q.get('fov') || 42);
+  if (V.type === 'o' && num('box')) V.box = num('box');
+  if (V.type === 'p') { cam = pcam; pcam.aspect = aspect; pcam.position.set(...V.pos); pcam.updateProjectionMatrix(); }
+  else {
+    cam = ocam; const [u0,u1,v0,v1] = V.box; let w = u1-u0, h = v1-v0;
+    const asp = inst ? aspect*0.63 : aspect;
+    if (w/h > asp) h = w/asp; else w = h*asp;
+    const extra = inst ? h*aspect - w : 0;
+    Object.assign(ocam, {left:-w/2, right:w/2 + extra, top:h/2, bottom:-h/2, zoom:1});
+    const cu=(u0+u1)/2, cv=(v0+v1)/2;
+    const tgt = v==='front' ? [cu,cv,0] : v==='left' ? [0,cv,cu] : [cu,0,cv];
+    ocam.up.set(...V.up); ocam.position.set(tgt[0]+V.dir[0]*20000, tgt[1]+V.dir[1]*20000, tgt[2]+V.dir[2]*20000);
+    V.tgt = tgt; ocam.updateProjectionMatrix();
+  }
+  if (controls) controls.dispose();
+  controls = new OrbitControls(cam, canvas); controls.target.set(...V.tgt); controls.update();
+  document.querySelectorAll('#ui button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.getElementById('title').innerHTML = inst ? `<b>Plan instalații (rev. 5)</b><br>${V.name}` : tech
+    ? `<b>Bucătărie – randare tehnică (rev. 5)</b><br>${V.name}<br><span style="color:#666">cote în mm · roșu = presupuneri</span>`
+    : `<b>${SCHEMES[scheme].name}</b><br>${V.name}`;
+}
+const chkUp = document.getElementById('chkUp'), chkDim = document.getElementById('chkDim'), chkLbl = document.getElementById('chkLbl');
+chkUp.onchange = chkDim.onchange = chkLbl.onchange = () => setView(current);
+document.querySelectorAll('#ui button[data-v]').forEach(b => b.onclick = () => setView(b.dataset.v));
+document.querySelectorAll('#ui button[data-s]').forEach(b => b.onclick = () => { applyScheme(b.dataset.s);
+  if (b.dataset.s !== 'tech') { chkLbl.checked = false; chkDim.checked = false; } else { chkLbl.checked = true; chkDim.checked = true; } setView(current); });
+
+document.getElementById('btnInst').onclick = (e) => { inst = !inst; e.target.classList.toggle('on', inst);
+  if (inst) { applyScheme('tech'); chkDim.checked = true; } setView(current); };
+function resize() { renderer.setSize(innerWidth, innerHeight, false); setView(current); }
+addEventListener('resize', resize);
+const q = new URLSearchParams(location.search);
+if (q.get('ui') === '0') document.body.classList.add('shot');
+current = q.get('view') || 'persp';
+const sc = q.get('scheme') || 'A';
+if (sc !== 'tech' && q.get('inst') !== '1') { chkLbl.checked = false; chkDim.checked = false; }
+inst = q.get('inst') === '1';
+applyScheme(inst ? 'tech' : sc);
+resize();
+(function loop(){ requestAnimationFrame(loop); renderer.render(scene, cam); })();
+/* export geometrie pentru randarea în Blender: ?export=1 */
+if (q.get('export') === '1') {
+  const roleOf = new Map(Object.entries(M).map(([k,v]) => [v,k]));
+  scene.updateMatrixWorld(true);
+  const out = [];
+  for (const gname of ['walls','backWall','leftWall','rightWall','corner','long','left','upLong','upLeft','upCorner','splash']) {
+    G[gname].traverse(o => {
+      if (!o.isMesh) return;
+      const role = roleOf.get(o.userData.m || o.material); if (!role) return;
+      const t = o.geometry.type; if (t !== 'BoxGeometry' && t !== 'CylinderGeometry') return;
+      out.push({g:gname, role, t, p:o.geometry.parameters, m:o.matrixWorld.elements.map(v => +v.toFixed(3))});
+    });
+  }
+  const pre = document.createElement('pre'); pre.id = 'export'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+}
+</script>
+</body>
+</html>
