@@ -17,3 +17,7 @@ I designed a real L-shaped kitchen from scratch, with the 3D model written in co
 The labels inside the model and spec sheet are in Romanian.
 
 **Stack:** three.js · JavaScript (ES modules) · Python · Blender (Cycles) · HTML/CSS for print
+
+## License
+
+Code: MIT, see [LICENSE](LICENSE).
